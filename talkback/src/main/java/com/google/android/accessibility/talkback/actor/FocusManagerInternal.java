@@ -22,6 +22,7 @@ import static com.google.android.accessibility.talkback.Feedback.Focus.Action.IN
 import static com.google.android.accessibility.talkback.Feedback.Focus.Action.INITIAL_FOCUS_RESTORE;
 
 import android.accessibilityservice.AccessibilityService;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.annotation.VisibleForTesting;
@@ -55,6 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import com.vinicius.leitor.latencia.MedidorLatencia;
+import com.vinicius.leitor.toque.BuscaPorPonto;
 import com.vinicius.leitor.velocidade.ConfigVelocidade;
 import com.vinicius.leitor.velocidade.AntecipacaoFoco;
 
@@ -226,7 +228,8 @@ public class FocusManagerInternal {
     ScreenState state = screenState.getStableScreenState();
     long windowEventInterpreterDelayTimeMs =
         SystemClock.uptimeMillis() - state.getScreenTransitionStartTime();
-    if (windowEventInterpreterDelayTimeMs <= ConfigVelocidade.trocaDeJanelaMs()) {
+    if (!ConfigVelocidade.focoImediatoTelaNova()
+        && windowEventInterpreterDelayTimeMs <= ConfigVelocidade.trocaDeJanelaMs()) {
       LogUtils.d(TAG, String.format("%s: Return, the initial focus is not stable yet.", subTag));
       return false;
     }
@@ -246,6 +249,12 @@ public class FocusManagerInternal {
     // TODO: Consider to use the information of subtree change event to find the
     // initial focus.
 
+    // Bro Blind Screen Reader, foco perdido na hora: o elemento focado sumiu; o foco vai para o
+    // elemento que agora está no mesmo lugar da tela, como quem continua de onde estava.
+    if (ConfigVelocidade.focoPerdidoNaHoraLigado() && focarNoMesmoLugar(eventId)) {
+      return true;
+    }
+
     // Try to generate the focus on the same window with the last focused node. It avoids the focus
     // jumping to another window after a node tree changed. (Especially on IME windows.)
     if (requestA11yFocusFromLastFocusRecord(eventId)) {
@@ -263,6 +272,59 @@ public class FocusManagerInternal {
         toFeedbackPart(INITIAL_FOCUS_FIRST_CONTENT, screenState.getStableScreenState()));
 
     return pipeline.returnFeedback(Feedback.create(eventId, feedbackFailovers));
+  }
+
+  /**
+   * Bro Blind Screen Reader: se o último elemento focado não existe mais, põe o foco no elemento que
+   * está agora no centro de onde ele estava, na mesma janela.
+   *
+   * @return verdadeiro se o foco foi posto
+   */
+  private boolean focarNoMesmoLugar(EventId eventId) {
+    @Nullable FocusActionRecord record = history.getLastFocusActionRecord();
+    if (record == null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat ultimo = record.getFocusedNode();
+    if (ultimo == null) {
+      return false;
+    }
+    Rect lugar = new Rect();
+    ultimo.getBoundsInScreen(lugar);
+    if (lugar.isEmpty()) {
+      return false;
+    }
+    int idJanela = ultimo.getWindowId();
+    try {
+      AccessibilityNodeInfoCompat copia = AccessibilityNodeInfoCompat.obtain(ultimo);
+      if (copia.refresh() && AccessibilityNodeInfoUtils.isVisible(copia)) {
+        // O elemento ainda existe: o caminho normal do TalkBack cuida dele.
+        return false;
+      }
+      AccessibilityNodeInfo tocado =
+          BuscaPorPonto.noNaJanela(service, idJanela, lugar.centerX(), lugar.centerY());
+      if (tocado == null) {
+        return false;
+      }
+      AccessibilityNodeInfoCompat alvo =
+          AccessibilityNodeInfoUtils.findFocusFromHover(AccessibilityNodeInfoUtils.toCompat(tocado));
+      if (alvo == null || !AccessibilityNodeInfoUtils.isVisible(alvo)) {
+        return false;
+      }
+      ScreenState estado = screenState.getStableScreenState();
+      FocusActionInfo info =
+          FocusActionInfo.builder()
+              .setForceMuteFeedback(
+                  estado != null && FocusActorHelper.shouldMuteFeedbackForFocusedNode(alvo, estado))
+              .setSourceAction(FocusActionInfo.ENSURE_ON_SCREEN)
+              .build();
+      return pipeline.returnFeedback(
+          eventId,
+          Focus.builder().setAction(Focus.Action.FOCUS).setFocusActionInfo(info).setTarget(alvo));
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "focarNoMesmoLugar falhou: %s", e);
+      return false;
+    }
   }
 
   /**

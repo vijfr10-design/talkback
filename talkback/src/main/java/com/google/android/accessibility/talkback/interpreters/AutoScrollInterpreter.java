@@ -39,6 +39,7 @@ import com.google.android.accessibility.utils.input.ScrollEventInterpreter.Scrol
 import com.google.android.accessibility.utils.output.ScrollActionRecord;
 import com.google.android.accessibility.utils.output.ScrollActionRecord.AutoScrollSuccessChecker;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
+import com.vinicius.leitor.velocidade.ConfigVelocidade;
 
 /** Auto-scroll event interpreter, sending interpretations to pipeline. */
 public class AutoScrollInterpreter implements ScrollEventHandler {
@@ -97,6 +98,17 @@ public class AutoScrollInterpreter implements ScrollEventHandler {
       AutoScrollSuccessChecker checker = record.getAutoScrollSuccessChecker();
       LogUtils.d(TAG, "onScrollEvent, checker = %s", checker);
       if (checker != null && checker.isAutoScrollSuccess(record.getScrolledNode(), event)) {
+        autoScrollHandler.handleAutoScrollSuccess(
+            eventId,
+            AccessibilityEventUtils.getScrollDeltaX(event),
+            AccessibilityEventUtils.getScrollDeltaY(event));
+      } else if (ConfigVelocidade.rolagemSemEsperaLigada()
+          && record.scrollSource == ScrollActionRecord.FOCUS
+          && record.scrolledNodeCompat != null
+          && directionNavigationActor != null
+          && directionNavigationActor.proximoJaNaTelaAposRolagem(record.scrolledNodeCompat)) {
+        // Bro Blind Screen Reader, rolagem sem espera: o próximo elemento já apareceu, então o
+        // foco vai para ele agora, sem esperar a animação de rolagem terminar.
         autoScrollHandler.handleAutoScrollSuccess(
             eventId,
             AccessibilityEventUtils.getScrollDeltaX(event),

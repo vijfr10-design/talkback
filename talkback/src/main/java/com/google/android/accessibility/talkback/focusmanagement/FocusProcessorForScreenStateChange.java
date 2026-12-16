@@ -92,8 +92,15 @@ public class FocusProcessorForScreenStateChange {
         "Screen state changed : Duration=%s, From: %s",
         windowEventInterpreterDelayTimeMs,
         screenState);
-    if (windowEventInterpreterDelayTimeMs <= 0
+    // Bro Blind Screen Reader: com o foco imediato em tela nova, o foco vai assim que as janelas
+    // param de mudar, sem completar a espera fixa da animação. Se a tela mudar de novo, um novo
+    // estado de tela chega e o foco é corrigido.
+    if (ConfigVelocidade.focoImediatoTelaNova()
+        || windowEventInterpreterDelayTimeMs <= 0
         || windowEventInterpreterDelayTimeMs >= ConfigVelocidade.trocaDeJanelaMs()) {
+      if (ConfigVelocidade.focoImediatoTelaNova()) {
+        screenStateDelayer.removeCallbacksAndMessages(/* token= */ null);
+      }
       FocusResult result = onScreenStateChangedInternal(screenState, eventId);
       LogUtils.d(TAG, "Screen state changed with result=%s", result);
       return (result == FocusResult.SUCCESS);

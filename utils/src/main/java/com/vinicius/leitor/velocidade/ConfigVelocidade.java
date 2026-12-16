@@ -50,6 +50,21 @@ public final class ConfigVelocidade {
   public static final String CHAVE_ESPERA_EXPLORACAO = "bbsr_espera_exploracao";
   public static final String CHAVE_TOQUE_DIRETO = "bbsr_toque_direto";
   public static final String CHAVE_ESPERA_TOQUE_DIRETO = "bbsr_espera_toque_direto";
+  public static final String CHAVE_FOCO_IMEDIATO_TELA = "bbsr_foco_imediato_tela";
+  public static final String CHAVE_ROLAGEM_SEM_ESPERA = "bbsr_rolagem_sem_espera";
+  public static final String CHAVE_FOCO_PERDIDO_NA_HORA = "bbsr_foco_perdido_na_hora";
+
+  /**
+   * Substitui {@link #CHAVE_CACHE_TRAVESSIA}, que vinha desligado por padrão: com uma chave nova o
+   * cache fica ligado para todos, mesmo para quem já tinha mexido na opção antiga.
+   */
+  public static final String CHAVE_LEITURA_PRONTA = "bbsr_leitura_pronta";
+
+  /**
+   * Com o foco imediato em tela nova, tempo máximo que o leitor espera as janelas pararem de mudar
+   * quando a tela nova não traz o título no evento de troca (diálogos e janelas sobrepostas).
+   */
+  private static final long TROCA_DE_JANELA_FOCO_IMEDIATO_MS = 250;
 
   /** Espera padrão do toque direto: dedo parado esse tempo e o cursor vai para o elemento. */
   public static final int ESPERA_TOQUE_DIRETO_PADRAO_MS = 80;
@@ -124,6 +139,9 @@ public final class ConfigVelocidade {
   private static volatile boolean omitirDicas = false;
   private static volatile int esperaExploracao = 0;
   private static volatile boolean toqueDireto = true;
+  private static volatile boolean focoImediatoTela = true;
+  private static volatile boolean rolagemSemEspera = true;
+  private static volatile boolean focoPerdidoNaHora = true;
   private static volatile int esperaToqueDireto = ESPERA_TOQUE_DIRETO_PADRAO_MS;
 
   private ConfigVelocidade() {}
@@ -134,8 +152,8 @@ public final class ConfigVelocidade {
       niveis[i] = lerInteiro(prefs, CHAVES_NIVEL[i], NIVEL_PADRAO);
     }
     turbo = prefs.getBoolean(CHAVE_TURBO, false);
-    // Otimização mais arriscada: desligada por padrão, ligada pelo Modo turbo.
-    cacheTravessia = turbo || prefs.getBoolean(CHAVE_CACHE_TRAVESSIA, false);
+    // Leitura da tela pronta: ligada por padrão (o Modo turbo também liga).
+    cacheTravessia = turbo || prefs.getBoolean(CHAVE_LEITURA_PRONTA, true);
     somImediato = turbo || prefs.getBoolean(CHAVE_SOM_IMEDIATO, true);
     float multiplicador = 1.0f;
     try {
@@ -155,6 +173,9 @@ public final class ConfigVelocidade {
       esperaExploracao = ESPERA_EXPLORACAO_SEGURA_MS;
     }
     toqueDireto = prefs.getBoolean(CHAVE_TOQUE_DIRETO, true);
+    focoImediatoTela = prefs.getBoolean(CHAVE_FOCO_IMEDIATO_TELA, true);
+    rolagemSemEspera = prefs.getBoolean(CHAVE_ROLAGEM_SEM_ESPERA, true);
+    focoPerdidoNaHora = prefs.getBoolean(CHAVE_FOCO_PERDIDO_NA_HORA, true);
     esperaToqueDireto =
         Math.max(
             ESPERA_TOQUE_DIRETO_MINIMA_MS,
@@ -181,6 +202,10 @@ public final class ConfigVelocidade {
         .remove(CHAVE_ESPERA_EXPLORACAO)
         .remove(CHAVE_TOQUE_DIRETO)
         .remove(CHAVE_ESPERA_TOQUE_DIRETO)
+        .remove(CHAVE_FOCO_IMEDIATO_TELA)
+        .remove(CHAVE_ROLAGEM_SEM_ESPERA)
+        .remove(CHAVE_FOCO_PERDIDO_NA_HORA)
+        .remove(CHAVE_LEITURA_PRONTA)
         .apply();
   }
 
@@ -197,6 +222,10 @@ public final class ConfigVelocidade {
         || chave.equals(CHAVE_ESPERA_EXPLORACAO)
         || chave.equals(CHAVE_TOQUE_DIRETO)
         || chave.equals(CHAVE_ESPERA_TOQUE_DIRETO)
+        || chave.equals(CHAVE_FOCO_IMEDIATO_TELA)
+        || chave.equals(CHAVE_ROLAGEM_SEM_ESPERA)
+        || chave.equals(CHAVE_FOCO_PERDIDO_NA_HORA)
+        || chave.equals(CHAVE_LEITURA_PRONTA)
         || chave.equals(CHAVE_FALA_ENXUTA)
         || chave.equals(CHAVE_OMITIR_TIPO)
         || chave.equals(CHAVE_OMITIR_ESTADOS)
@@ -381,6 +410,39 @@ public final class ConfigVelocidade {
    */
   public static boolean toqueDiretoLigado() {
     return toqueDireto;
+  }
+
+  /**
+   * Foco imediato em tela nova: o foco vai para a tela nova assim que as janelas param de mudar, sem
+   * completar a espera fixa da animação de troca de tela ({@link #trocaDeJanelaMs()}), e a espera
+   * pelas janelas pararem de mudar fica limitada a {@link #TROCA_DE_JANELA_FOCO_IMEDIATO_MS}. Se a
+   * tela mudar de novo, o foco é corrigido pelo caminho normal.
+   */
+  public static boolean focoImediatoTelaNova() {
+    return focoImediatoTela;
+  }
+
+  /** Espera máxima pelas janelas pararem de mudar, já considerando o foco imediato em tela nova. */
+  public static long trocaDeJanelaEfetivaMs(long esperaNormal) {
+    return focoImediatoTela
+        ? Math.min(esperaNormal, TROCA_DE_JANELA_FOCO_IMEDIATO_MS)
+        : esperaNormal;
+  }
+
+  /**
+   * Rolagem sem espera: quando o gesto de próximo ou anterior faz a lista rolar, o foco vai para o
+   * próximo elemento assim que ele aparece, sem esperar a animação de rolagem terminar.
+   */
+  public static boolean rolagemSemEsperaLigada() {
+    return rolagemSemEspera;
+  }
+
+  /**
+   * Foco perdido na hora: quando o conteúdo muda e o elemento focado some, o foco é recolocado já
+   * no primeiro aviso de mudança, no elemento que ficou no mesmo lugar da tela.
+   */
+  public static boolean focoPerdidoNaHoraLigado() {
+    return focoPerdidoNaHora;
   }
 
   /** Tempo que o dedo fica parado antes de o toque direto pôr o foco no elemento. */

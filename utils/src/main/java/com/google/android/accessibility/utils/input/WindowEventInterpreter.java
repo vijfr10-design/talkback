@@ -717,7 +717,8 @@ public class WindowEventInterpreter implements WindowsDelegate, DisplayStateChan
     if (reduceDelayPref && SettingsUtils.isAnimationDisabled(service)) {
       delayMs = ConfigVelocidade.trocaDeJanelaSemAnimacaoMs();
     }
-    return delayMs;
+    // Bro Blind Screen Reader: com o foco imediato em tela nova, não espera a animação inteira.
+    return ConfigVelocidade.trocaDeJanelaEfetivaMs(delayMs);
   }
 
   /** Step 4: Delay event interpretation. */

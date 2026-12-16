@@ -237,6 +237,11 @@ public class DirectionNavigationActor implements UserInputEventListener {
         scrolledNodeCompat, eventId, scrollDeltaX, scrollDeltaY);
   }
 
+  /** Bro Blind Screen Reader: ver FocusProcessorForLogicalNavigation#proximoJaNaTelaAposRolagem. */
+  public boolean proximoJaNaTelaAposRolagem(@NonNull AccessibilityNodeInfoCompat scrolledNodeCompat) {
+    return focusProcessorForLogicalNavigation.proximoJaNaTelaAposRolagem(scrolledNodeCompat);
+  }
+
   /** Determines actions after directional-navigation fails to auto-scroll. */
   public void onAutoScrollFailed(@NonNull AccessibilityNodeInfoCompat scrolledNodeCompat) {
     focusProcessorForLogicalNavigation.onAutoScrollFailed(scrolledNodeCompat);

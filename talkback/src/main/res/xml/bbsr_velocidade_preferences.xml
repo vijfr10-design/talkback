@@ -37,6 +37,31 @@
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 
   <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="bbsr_categoria_fluidez"
+      android:title="Fluidez, como no Jieshuo">
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_foco_imediato_tela"
+        android:summary="Quando abre uma tela nova, o foco vai para ela logo, sem esperar a tela terminar de montar. Se a tela mudar depois, o foco é corrigido."
+        android:title="Foco na hora em tela nova" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_rolagem_sem_espera"
+        android:summary="No fim da parte visível de uma lista, ao deslizar para o próximo, o foco vai para o próximo item assim que ele aparece, sem esperar a animação da rolagem acabar."
+        android:title="Rolagem sem esperar a animação" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_foco_perdido_na_hora"
+        android:summary="Quando o item focado some porque a tela se atualizou, o foco vai na hora para o item que ficou no mesmo lugar, em vez de esperar e pular para o começo."
+        android:title="Recolocar na hora o foco perdido" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_leitura_pronta"
+        android:summary="Guarda a ordem dos elementos da tela e só calcula de novo quando a tela muda, e prepara a próxima navegação em segundo plano. Deixa o deslizar para o próximo elemento mais rápido."
+        android:title="Leitura da tela pronta" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
       android:key="bbsr_categoria_otimizacoes"
       android:title="Otimizações">
     <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
@@ -49,11 +74,6 @@
         android:key="bbsr_som_imediato"
         android:summary="O som de foco e a vibração saem no instante em que o foco muda, antes de a fala ser montada, e a fala anterior é interrompida na hora."
         android:title="Som e vibração imediatos no foco" />
-    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
-        android:defaultValue="false"
-        android:key="bbsr_cache_travessia"
-        android:summary="Experimental. Guarda a ordem dos elementos da tela e só calcula de novo quando a tela muda, e prepara a próxima navegação em segundo plano. Deixa o deslizar para o próximo elemento mais rápido."
-        android:title="Cache da ordem de travessia" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="1.0"
         android:dialogTitle="Velocidade de fala extra"

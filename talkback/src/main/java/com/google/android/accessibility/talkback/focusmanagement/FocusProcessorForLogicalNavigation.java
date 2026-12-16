@@ -2499,6 +2499,45 @@ public class FocusProcessorForLogicalNavigation {
     }
   }
 
+  /**
+   * Bro Blind Screen Reader, rolagem sem espera: verdadeiro se, depois de a rolagem começar, o
+   * próximo elemento da navegação por gesto já está na tela. Nesse caso o foco pode ir para ele
+   * sem esperar a animação de rolagem terminar. Só vale para o próximo ou anterior elemento comum
+   * (não para títulos, links, tabelas ou grades).
+   */
+  public boolean proximoJaNaTelaAposRolagem(@NonNull AccessibilityNodeInfoCompat scrolledNode) {
+    AutoScrollCallback callback = scrollCallback;
+    if (callback == null) {
+      return false;
+    }
+    NavigationAction acao = callback.sourceAction;
+    if (acao.actionType != NavigationAction.DIRECTIONAL_NAVIGATION
+        || acao.targetType != NavigationTarget.TARGET_DEFAULT
+        || acao.positionForScroll != null) {
+      return false;
+    }
+    AccessibilityNodeInfoCompat pivo = callback.pivot;
+    try {
+      if (pivo == null || !pivo.refresh() || !AccessibilityNodeInfoUtils.isVisible(pivo)) {
+        return false;
+      }
+      if (!scrolledNode.refresh()) {
+        return false;
+      }
+      TraversalStrategy estrategia =
+          TraversalStrategyUtils.getTraversalStrategy(
+              scrolledNode, focusFinder, acao.searchDirection);
+      Filter<AccessibilityNodeInfoCompat> filtro =
+          NavigationTarget.createNodeFilter(acao.targetType, estrategia.getSpeakingNodesCache());
+      AccessibilityNodeInfoCompat proximo =
+          TraversalStrategyUtils.searchFocus(estrategia, pivo, acao.searchDirection, filtro);
+      return proximo != null && AccessibilityNodeInfoUtils.isVisible(proximo);
+    } catch (RuntimeException e) {
+      LogUtils.w(TAG, "proximoJaNaTelaAposRolagem falhou: %s", e);
+      return false;
+    }
+  }
+
   /** Determines feedback for auto-scroll failure after directional-navigation action. */
   public void onAutoScrollFailed(@NonNull AccessibilityNodeInfoCompat scrolledNode) {
     if (scrollCallback != null) {

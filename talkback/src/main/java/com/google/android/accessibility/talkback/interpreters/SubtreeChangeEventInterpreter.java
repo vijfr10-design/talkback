@@ -73,6 +73,10 @@ public class SubtreeChangeEventInterpreter
   }
 
   private final SubtreeChangedHandler subtreeChangedHandler;
+
+  // Bro Blind Screen Reader: no máximo uma conferência imediata a cada 100 ms.
+  private static final long INTERVALO_CONFERENCIA_IMEDIATA_MS = 100;
+  private long ultimaConferenciaImediata = 0;
   private final ScreenStateMonitor.State screenState;
   // Default is true since we assume when it receive a11y event without callback invocation, the
   // default display should be on.
@@ -144,6 +148,19 @@ public class SubtreeChangeEventInterpreter
     }
 
     extendSubtreeChangedDelayMsIfNeeded(event);
+
+    // Bro Blind Screen Reader, foco perdido na hora: confere o foco já na primeira mudança, sem
+    // esperar a tela parar de mudar. A conferência atrasada continua valendo para o estado final.
+    if (ConfigVelocidade.focoPerdidoNaHoraLigado()
+        && subtreeChangedHandler.pipeline != null
+        && scrollActorState != null
+        && !subtreeChangedHandler.shouldKeepDelayMessage(scrollActorState.get())) {
+      long agora = SystemClock.uptimeMillis();
+      if (agora - ultimaConferenciaImediata >= INTERVALO_CONFERENCIA_IMEDIATA_MS) {
+        ultimaConferenciaImediata = agora;
+        subtreeChangedHandler.pipeline.input(eventId, new ID(SUBTREE_CHANGED));
+      }
+    }
 
     Message msg =
         subtreeChangedHandler.obtainMessage(

@@ -18,18 +18,15 @@ package com.vinicius.leitor.toque;
 
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
-import android.graphics.Region;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
-import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.AccessibilityWindowInfo;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.accessibility.talkback.Feedback;
 import com.google.android.accessibility.talkback.Pipeline;
@@ -38,8 +35,6 @@ import com.google.android.accessibility.talkback.focusmanagement.record.FocusAct
 import com.google.android.accessibility.utils.AccessibilityNodeInfoUtils;
 import com.google.android.libraries.accessibility.utils.log.LogUtils;
 import com.vinicius.leitor.velocidade.ConfigVelocidade;
-import java.util.ArrayList;
-import java.util.List;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -73,9 +68,6 @@ public final class ToqueDireto {
 
   /** Intervalo mínimo entre duas buscas do elemento sob o dedo durante o arrasto. */
   private static final long INTERVALO_BUSCA_ARRASTO_MS = 16;
-
-  /** Profundidade máxima da árvore percorrida na busca. */
-  private static final int PROFUNDIDADE_MAXIMA = 80;
 
   private static volatile @Nullable ToqueDireto instancia;
 
@@ -337,7 +329,7 @@ public final class ToqueDireto {
     Rect limites = new Rect();
     AccessibilityNodeInfo tocado;
     try {
-      tocado = acharNoSobOPonto(display, x, y, limites);
+      tocado = BuscaPorPonto.noSobOPonto(servico, display, x, y, limites);
     } catch (RuntimeException e) {
       LogUtils.w(TAG, "Falha ao procurar o elemento sob o dedo: %s", e);
       return;
@@ -448,101 +440,5 @@ public final class ToqueDireto {
     } catch (RuntimeException e) {
       return false;
     }
-  }
-
-  /**
-   * Acha o nó mais fundo sob o ponto, na janela de cima que contém o ponto. Devolve nulo se o
-   * ponto cai no teclado, numa janela sem conteúdo acessível ou fora de qualquer elemento.
-   */
-  private @Nullable AccessibilityNodeInfo acharNoSobOPonto(
-      int display, float x, float y, Rect limitesSaida) {
-    List<AccessibilityWindowInfo> janelas = null;
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      SparseArray<List<AccessibilityWindowInfo>> todas = servico.getWindowsOnAllDisplays();
-      janelas = todas.get(display);
-    }
-    if (janelas == null) {
-      janelas = servico.getWindows();
-    }
-    if (janelas == null || janelas.isEmpty()) {
-      return null;
-    }
-    List<AccessibilityWindowInfo> ordenadas = new ArrayList<>(janelas);
-    // A janela de camada mais alta fica por cima e recebe o toque.
-    ordenadas.sort((a, b) -> Integer.compare(b.getLayer(), a.getLayer()));
-    int px = Math.round(x);
-    int py = Math.round(y);
-    Rect r = new Rect();
-    for (AccessibilityWindowInfo janela : ordenadas) {
-      janela.getBoundsInScreen(r);
-      if (!r.contains(px, py)) {
-        continue;
-      }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Region regiao = new Region();
-        janela.getRegionInScreen(regiao);
-        if (!regiao.isEmpty() && !regiao.contains(px, py)) {
-          continue;
-        }
-      }
-      int tipo = janela.getType();
-      if (tipo == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-        // Teclado: a digitação ao levantar o dedo continua do jeito do TalkBack.
-        return null;
-      }
-      if (tipo == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER
-          || tipo == AccessibilityWindowInfo.TYPE_MAGNIFICATION_OVERLAY) {
-        continue;
-      }
-      AccessibilityNodeInfo raiz =
-          Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-              ? janela.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
-              : janela.getRoot();
-      if (raiz == null) {
-        continue;
-      }
-      return noMaisFundo(raiz, px, py, limitesSaida);
-    }
-    return null;
-  }
-
-  private static @Nullable AccessibilityNodeInfo noMaisFundo(
-      AccessibilityNodeInfo raiz, int x, int y, Rect limitesSaida) {
-    Rect r = new Rect();
-    raiz.getBoundsInScreen(r);
-    if (!r.contains(x, y)) {
-      return null;
-    }
-    AccessibilityNodeInfo atual = raiz;
-    limitesSaida.set(r);
-    for (int profundidade = 0; profundidade < PROFUNDIDADE_MAXIMA; profundidade++) {
-      AccessibilityNodeInfo escolhido = null;
-      int ordemEscolhido = Integer.MIN_VALUE;
-      Rect limitesEscolhido = new Rect();
-      int filhos = atual.getChildCount();
-      for (int i = filhos - 1; i >= 0; i--) {
-        AccessibilityNodeInfo filho = atual.getChild(i);
-        if (filho == null || !filho.isVisibleToUser()) {
-          continue;
-        }
-        filho.getBoundsInScreen(r);
-        if (!r.contains(x, y)) {
-          continue;
-        }
-        // Entre filhos sobrepostos, fica o desenhado por último (por cima).
-        int ordem = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N ? filho.getDrawingOrder() : 0;
-        if (escolhido == null || ordem > ordemEscolhido) {
-          escolhido = filho;
-          ordemEscolhido = ordem;
-          limitesEscolhido.set(r);
-        }
-      }
-      if (escolhido == null) {
-        break;
-      }
-      atual = escolhido;
-      limitesSaida.set(limitesEscolhido);
-    }
-    return atual;
   }
 }
