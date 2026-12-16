@@ -10,6 +10,21 @@
         android:key="@string/pref_talkback_gesture_detection_key"
         android:summary="O próprio leitor reconhece os gestos, em vez do Android. É o que permite diminuir a espera abaixo. Precisa de Android 13 ou mais novo. Depois de mudar esta opção, desligue e ligue o leitor nas configurações de acessibilidade."
         android:title="Reconhecer gestos no próprio leitor" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:dependency="@string/pref_talkback_gesture_detection_key"
+        android:key="bbsr_toque_direto"
+        android:summary="O próprio leitor acha o elemento sob o dedo e põe o cursor nele, sem esperar o Android. Os gestos continuam sendo reconhecidos no tempo normal, então deslizes e toques duplos não viram exploração. Se o primeiro toque de um toque duplo mudar o cursor, ele volta antes de ativar. Desligue para voltar ao jeito anterior."
+        android:title="Toque direto, como no Jieshuo" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
+        android:defaultValue="80"
+        android:dependency="bbsr_toque_direto"
+        android:dialogTitle="Espera do toque direto"
+        android:entries="@array/bbsr_espera_toque_direto_nomes"
+        android:entryValues="@array/bbsr_espera_toque_direto_valores"
+        android:key="bbsr_espera_toque_direto"
+        android:summary="%s. Tempo que o dedo fica parado até o cursor ir para o elemento. Não atrapalha os gestos, só decide quão cedo o cursor vai."
+        android:title="Espera do toque direto" />
     <com.google.android.accessibility.material.preference.AccessibilitySuiteListPreference
         android:defaultValue="0"
         android:dependency="@string/pref_talkback_gesture_detection_key"
@@ -17,7 +32,7 @@
         android:entries="@array/bbsr_espera_exploracao_nomes"
         android:entryValues="@array/bbsr_espera_exploracao_valores"
         android:key="bbsr_espera_exploracao"
-        android:summary="%s. Tempo que o dedo fica parado na tela até o cursor ir para o elemento. Em 150 milissegundos todos os gestos continuam funcionando. Em 100, um deslize que começa devagar ou um toque duplo mais lento pode não ser reconhecido."
+        android:summary="%s. Só vale com o toque direto desligado. Tempo que o dedo fica parado na tela até o Android passar para a exploração por toque. Em 150 milissegundos todos os gestos continuam funcionando. Em 100, um deslize que começa devagar ou um toque duplo mais lento pode não ser reconhecido."
         android:title="Espera para a exploração por toque começar" />
   </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
 

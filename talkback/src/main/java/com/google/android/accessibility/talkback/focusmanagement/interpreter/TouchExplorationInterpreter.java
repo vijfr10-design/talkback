@@ -72,6 +72,11 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
   private AccessibilityNodeInfoCompat lastTouchedNode;
 
+  // Bro Blind Screen Reader, toque direto: elemento em que o próprio leitor pôs o foco nesta
+  // interação, antes de o Android mandar o hover. O hover que chega depois para o mesmo elemento
+  // não é repassado, senão o elemento seria falado duas vezes.
+  @Nullable private AccessibilityNodeInfoCompat noToqueDireto;
+
   private final List<TouchExplorationActionListener> listeners = new ArrayList<>();
 
   public TouchExplorationInterpreter(InputModeTracker inputModeTracker) {
@@ -161,6 +166,12 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
 
     final AccessibilityNodeInfoCompat touchedFocusableNode =
         AccessibilityNodeInfoUtils.findFocusFromHover(touchedNode);
+    if (touchedFocusableNode != null && touchedFocusableNode.equals(noToqueDireto)) {
+      // O toque direto já pôs o foco neste elemento nesta interação.
+      postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
+      return false;
+    }
+    noToqueDireto = null;
     LogUtils.v(
         TAG,
         "handleHoverEnterEvent: touchedNode=%s, touchedFocusableNode=%s",
@@ -181,6 +192,38 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
           eventId);
     }
     return false;
+  }
+
+  /**
+   * Bro Blind Screen Reader, toque direto: trata o elemento achado pelo próprio leitor sob o dedo
+   * como se o Android tivesse mandado o hover dele. Assim o caminho do foco, da fala, dos sons e
+   * da digitação é exatamente o mesmo da exploração por toque normal. Roda na thread principal.
+   *
+   * @param tocado o nó mais fundo sob o dedo
+   * @param focavel o elemento que deve receber o foco (o próprio nó ou um ancestral)
+   * @return verdadeiro se o foco foi posto
+   */
+  public boolean injetarToqueDireto(
+      AccessibilityNodeInfoCompat tocado, AccessibilityNodeInfoCompat focavel) {
+    if (focavel == null || focavel.equals(noToqueDireto)) {
+      return false;
+    }
+    setLastTouchedNode(tocado);
+    noToqueDireto = focavel;
+    postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
+    boolean result =
+        dispatchTouchExplorationAction(
+            new TouchExplorationAction(TouchExplorationAction.HOVER_ENTER, focavel),
+            /* eventId= */ null);
+    if (result) {
+      setInputTouchMode();
+    }
+    return result;
+  }
+
+  /** Bro Blind Screen Reader, toque direto: o dedo encostou de novo, começa uma interação nova. */
+  public void novaInteracaoToqueDireto() {
+    noToqueDireto = null;
   }
 
   /** @return {@code true} if any accessibility action is successfully performed. */

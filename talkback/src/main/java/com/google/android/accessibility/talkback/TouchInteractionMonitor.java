@@ -91,6 +91,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import org.checkerframework.checker.nullness.qual.Nullable;
+import com.vinicius.leitor.toque.ToqueDireto;
 import com.vinicius.leitor.velocidade.ConfigVelocidade;
 
 /**
@@ -476,6 +477,14 @@ public class TouchInteractionMonitor
       }
       gestureDetector.onMotionEvent(eventId, event);
     }
+    if (state == STATE_TOUCH_INTERACTING && !gestureStarted) {
+      // Bro Blind Screen Reader: toque direto, o próprio leitor põe o foco sob o dedo enquanto o
+      // reconhecedor de gestos continua decidindo o que o toque é.
+      ToqueDireto toqueDireto = ToqueDireto.obter();
+      if (toqueDireto != null) {
+        toqueDireto.aoMovimento(displayId, event);
+      }
+    }
     if (!gestureStarted) {
       switch (state) {
         case STATE_TOUCH_INTERACTING -> handleMotionEventStateTouchInteracting(event);
@@ -592,6 +601,15 @@ public class TouchInteractionMonitor
     if (this.state == STATE_CLEAR) {
       // Clear on transition to a new interaction
       clear();
+    }
+    ToqueDireto toqueDireto = ToqueDireto.obter();
+    if (toqueDireto != null) {
+      if (state == STATE_CLEAR) {
+        toqueDireto.novaSessao();
+      } else if (state != STATE_TOUCH_INTERACTING) {
+        // O Android assumiu (exploração, arrasto ou repasse ao app): o hover dele manda daqui.
+        toqueDireto.cancelar();
+      }
     }
     if (state == STATE_TOUCH_INTERACTING) {
       waitFirstMotionEvent = true;
@@ -924,6 +942,17 @@ public class TouchInteractionMonitor
     // Log isDefaultDisplay/gestureId/onGestureDetectedTime. The targetGestureTimeout is the current
     // time minus lastMotionEventTransmissionLatency
     Performance.getInstance().onGestureRecognized(eventId, gestureId);
+    ToqueDireto toqueDireto = ToqueDireto.obter();
+    if (toqueDireto != null) {
+      if (gestureId == AccessibilityService.GESTURE_DOUBLE_TAP) {
+        // Devolve o foco ao elemento de antes, se o primeiro toque o mudou, antes do clique.
+        toqueDireto.antesDoToqueDuplo();
+      } else if (gestureId == AccessibilityService.GESTURE_DOUBLE_TAP_AND_HOLD) {
+        toqueDireto.antesDoToqueDuploESegurar();
+      } else {
+        toqueDireto.cancelar();
+      }
+    }
     if (gestureId == AccessibilityService.GESTURE_DOUBLE_TAP) {
       if (serviceHandlesDoubleTap) {
         dispatchGestureToMainThreadAndClear(gestureEvent);
@@ -1000,6 +1029,10 @@ public class TouchInteractionMonitor
   @Override
   public void onGestureStarted(int gestureId) {
     gestureStarted = true;
+    ToqueDireto toqueDireto = ToqueDireto.obter();
+    if (toqueDireto != null) {
+      toqueDireto.cancelar();
+    }
     requestTouchExplorationDelayed.cancel();
     // The system will NOT send AccessibilityEvent TYPE_GESTURE_DETECTION_START and
     // TYPE_GESTURE_DETECTION_END when using TalkBack gesture detection. So the module has to

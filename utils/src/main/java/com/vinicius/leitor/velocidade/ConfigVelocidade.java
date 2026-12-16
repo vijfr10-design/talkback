@@ -48,6 +48,16 @@ public final class ConfigVelocidade {
   public static final String CHAVE_OMITIR_ESTADOS = "bbsr_omitir_estados";
   public static final String CHAVE_OMITIR_DICAS = "bbsr_omitir_dicas";
   public static final String CHAVE_ESPERA_EXPLORACAO = "bbsr_espera_exploracao";
+  public static final String CHAVE_TOQUE_DIRETO = "bbsr_toque_direto";
+  public static final String CHAVE_ESPERA_TOQUE_DIRETO = "bbsr_espera_toque_direto";
+
+  /** Espera padrão do toque direto: dedo parado esse tempo e o cursor vai para o elemento. */
+  public static final int ESPERA_TOQUE_DIRETO_PADRAO_MS = 80;
+
+  /** Limites aceitos para a espera do toque direto. */
+  private static final int ESPERA_TOQUE_DIRETO_MINIMA_MS = 40;
+
+  private static final int ESPERA_TOQUE_DIRETO_MAXIMA_MS = 250;
 
   /**
    * Menor espera aceita para a exploração por toque começar. É o tempo máximo que o reconhecedor
@@ -113,6 +123,8 @@ public final class ConfigVelocidade {
   private static volatile boolean omitirEstados = false;
   private static volatile boolean omitirDicas = false;
   private static volatile int esperaExploracao = 0;
+  private static volatile boolean toqueDireto = true;
+  private static volatile int esperaToqueDireto = ESPERA_TOQUE_DIRETO_PADRAO_MS;
 
   private ConfigVelocidade() {}
 
@@ -142,6 +154,13 @@ public final class ConfigVelocidade {
       // Valores antigos (70 e 50 ms) guardados por versões anteriores.
       esperaExploracao = ESPERA_EXPLORACAO_SEGURA_MS;
     }
+    toqueDireto = prefs.getBoolean(CHAVE_TOQUE_DIRETO, true);
+    esperaToqueDireto =
+        Math.max(
+            ESPERA_TOQUE_DIRETO_MINIMA_MS,
+            Math.min(
+                lerInteiro(prefs, CHAVE_ESPERA_TOQUE_DIRETO, ESPERA_TOQUE_DIRETO_PADRAO_MS),
+                ESPERA_TOQUE_DIRETO_MAXIMA_MS));
     boolean enxuta = prefs.getBoolean(CHAVE_FALA_ENXUTA, false);
     omitirTipo = enxuta && prefs.getBoolean(CHAVE_OMITIR_TIPO, true);
     omitirEstados = enxuta && prefs.getBoolean(CHAVE_OMITIR_ESTADOS, true);
@@ -160,6 +179,8 @@ public final class ConfigVelocidade {
         .remove(CHAVE_SOM_IMEDIATO)
         .remove(CHAVE_MULTIPLICADOR_FALA)
         .remove(CHAVE_ESPERA_EXPLORACAO)
+        .remove(CHAVE_TOQUE_DIRETO)
+        .remove(CHAVE_ESPERA_TOQUE_DIRETO)
         .apply();
   }
 
@@ -174,6 +195,8 @@ public final class ConfigVelocidade {
         || chave.equals(CHAVE_SOM_IMEDIATO)
         || chave.equals(CHAVE_MULTIPLICADOR_FALA)
         || chave.equals(CHAVE_ESPERA_EXPLORACAO)
+        || chave.equals(CHAVE_TOQUE_DIRETO)
+        || chave.equals(CHAVE_ESPERA_TOQUE_DIRETO)
         || chave.equals(CHAVE_FALA_ENXUTA)
         || chave.equals(CHAVE_OMITIR_TIPO)
         || chave.equals(CHAVE_OMITIR_ESTADOS)
@@ -345,7 +368,24 @@ public final class ConfigVelocidade {
    * @return a espera em milissegundos (nunca abaixo do mínimo), ou 0 para usar a do TalkBack
    */
   public static int esperaExploracaoMs() {
-    return esperaExploracao;
+    // Com o toque direto ligado, o Android só passa para a exploração por toque no tempo original
+    // do TalkBack (ou quando o reconhecedor descarta todos os gestos), para nenhum deslize nem
+    // toque duplo se perder. A resposta rápida vem do próprio toque direto.
+    return toqueDireto ? 0 : esperaExploracao;
+  }
+
+  /**
+   * Toque direto, no estilo do Jieshuo: o próprio leitor acha o elemento sob o dedo e põe o foco
+   * nele, sem esperar o Android entrar na exploração por toque e mandar os eventos de hover. O
+   * reconhecedor de gestos continua recebendo o toque inteiro.
+   */
+  public static boolean toqueDiretoLigado() {
+    return toqueDireto;
+  }
+
+  /** Tempo que o dedo fica parado antes de o toque direto pôr o foco no elemento. */
+  public static int esperaToqueDiretoMs() {
+    return esperaToqueDireto;
   }
 
   // ---------------------------------------------------------------------------------------------

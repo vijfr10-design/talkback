@@ -19,6 +19,7 @@ package com.vinicius.leitor.configuracoes;
 import android.os.Bundle;
 import android.widget.Toast;
 import androidx.preference.Preference;
+import androidx.preference.TwoStatePreference;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment;
 import com.google.android.accessibility.utils.FeatureSupport;
@@ -55,6 +56,20 @@ public class VelocidadeFragment extends TalkbackBaseFragment {
               return true;
             });
       }
+    }
+    // Com o toque direto ligado, a espera para a exploração por toque não vale (o Android usa o
+    // tempo original do TalkBack), então a opção fica desativada.
+    Preference toqueDireto = findPreference("bbsr_toque_direto");
+    Preference esperaExploracao = findPreference("bbsr_espera_exploracao");
+    if (toqueDireto instanceof TwoStatePreference && esperaExploracao != null) {
+      // setEnabled não mexe na dependência do reconhecimento de gestos, que o Android controla
+      // à parte.
+      esperaExploracao.setEnabled(!((TwoStatePreference) toqueDireto).isChecked());
+      toqueDireto.setOnPreferenceChangeListener(
+          (preference, novoValor) -> {
+            esperaExploracao.setEnabled(!Boolean.TRUE.equals(novoValor));
+            return true;
+          });
     }
     Preference restaurar = findPreference("bbsr_restaurar_padrao");
     if (restaurar != null) {

@@ -92,4 +92,19 @@
         <item>150</item>
         <item>100</item>
     </string-array>
+
+    <string-array name="bbsr_espera_toque_direto_nomes" translatable="false">
+        <item>60 milissegundos, o mais rápido</item>
+        <item>80 milissegundos, padrão</item>
+        <item>100 milissegundos</item>
+        <item>130 milissegundos</item>
+        <item>160 milissegundos</item>
+    </string-array>
+    <string-array name="bbsr_espera_toque_direto_valores" translatable="false">
+        <item>60</item>
+        <item>80</item>
+        <item>100</item>
+        <item>130</item>
+        <item>160</item>
+    </string-array>
 </resources>

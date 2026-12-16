@@ -282,6 +282,7 @@ import com.vinicius.leitor.gestos.AcoesBroBlind;
 import com.vinicius.leitor.gestos.PerfisGestos;
 import com.vinicius.leitor.sons.PacoteSons;
 import com.vinicius.leitor.velocidade.CacheTravessia;
+import com.vinicius.leitor.toque.ToqueDireto;
 import com.vinicius.leitor.velocidade.ControleVelocidade;
 import com.google.android.libraries.accessibility.utils.servicecompat.AccessibilityServiceCompat;
 import com.google.common.collect.ImmutableList;
@@ -875,6 +876,7 @@ public class TalkBackService extends AccessibilityServiceCompat
       controleVelocidade.parar();
       controleVelocidade = null;
     }
+    ToqueDireto.parar();
     PerfisGestos.parar();
     interruptAllFeedback(/* stopTtsSpeechCompletely= */ false);
     storeTalkBackUserUsage();
@@ -2203,6 +2205,8 @@ public class TalkBackService extends AccessibilityServiceCompat
     addEventListener(pipeline);
 
     touchExplorationInterpreter.addTouchExplorationActionListener(accessibilityFocusInterpreter);
+    // Bro Blind Screen Reader: toque direto (foco sob o dedo sem esperar o hover do Android).
+    ToqueDireto.iniciar(this, touchExplorationInterpreter, pipeline.getFeedbackReturner());
     screenStateMonitor.addScreenStateChangeListener(accessibilityFocusInterpreter);
 
     screenStateMonitor.addScreenStateChangeListener(inputFocusInterpreter);
