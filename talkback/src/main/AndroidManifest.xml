@@ -16,6 +16,7 @@
 
     <!-- Required to monitor phone busy state. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
 
     <!-- Required for haptic feedback. -->
     <uses-permission android:name="android.permission.VIBRATE" />

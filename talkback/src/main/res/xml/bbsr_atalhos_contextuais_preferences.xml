@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bro Blind Screen Reader: atalhos contextuais estilo Jieshuo. -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="bbsr_categoria_atalhos_contextos"
+      android:title="Contextos dos atalhos direito e esquerdo">
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_atalho_chamada"
+        android:summary="Com chamada tocando, o atalho direito atende e o esquerdo recusa. Com chamada em andamento, o esquerdo encerra."
+        android:title="Chamada" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_atalho_dialogo"
+        android:summary="Numa caixa de diálogo, o atalho direito aperta o botão principal, como OK ou Confirmar, e o esquerdo aperta o secundário, como Cancelar ou Voltar."
+        android:title="Caixa de diálogo" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_atalho_slider"
+        android:summary="Com um controle deslizante focado, o atalho direito aumenta cinco por cento e o esquerdo diminui cinco por cento."
+        android:title="Controle deslizante" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_atalho_texto"
+        android:summary="Num campo de texto, o atalho direito anda o cursor um caractere para a frente e o esquerdo um para trás, falando o caractere."
+        android:title="Campo de texto" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="true"
+        android:key="bbsr_atalho_lista"
+        android:summary="Numa lista, os atalhos andam só entre os itens principais, pulando botões e controles secundários dentro de cada item."
+        android:title="Lista" />
+    <com.google.android.accessibility.material.preference.AccessibilitySuiteSwitchPreference
+        android:defaultValue="false"
+        android:key="bbsr_atalho_palavra_chave"
+        android:summary="Fora dos contextos acima, o atalho procura na tela um controle clicável cujo nome contenha uma das palavras configuradas abaixo e aperta esse controle."
+        android:title="Palavra-chave" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+  <com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory
+      android:key="bbsr_categoria_atalhos_palavras"
+      android:title="Palavras-chave">
+    <androidx.preference.EditTextPreference
+        android:defaultValue=""
+        android:dependency="bbsr_atalho_palavra_chave"
+        android:dialogTitle="Palavras-chave do atalho direito"
+        android:key="bbsr_atalho_palavras_direito"
+        android:summary="Palavras separadas por vírgula. Toque para editar."
+        android:title="Palavras do atalho direito" />
+    <androidx.preference.EditTextPreference
+        android:defaultValue=""
+        android:dependency="bbsr_atalho_palavra_chave"
+        android:dialogTitle="Palavras-chave do atalho esquerdo"
+        android:key="bbsr_atalho_palavras_esquerdo"
+        android:summary="Palavras separadas por vírgula. Toque para editar."
+        android:title="Palavras do atalho esquerdo" />
+  </com.google.android.accessibility.material.preference.AccessibilitySuitePreferenceCategory>
+</PreferenceScreen>

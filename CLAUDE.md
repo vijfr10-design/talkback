@@ -188,3 +188,22 @@
   (como o Jieshuo), o caminho é outro: manter o Android em TOUCH_INTERACTING e o próprio
   leitor pôr o foco no elemento sob o dedo (achado pelas coordenadas do MotionEvent),
   desfazendo esse foco se o toque acabar virando toque duplo ou deslize. Ainda não foi feito.
+
+### Etapa 6: atalhos contextuais estilo Jieshuo (issue 1)
+- Ações novas `BBSR_ATALHO_DIREITO` e `BBSR_ATALHO_ESQUERDO` em `AcoesBroBlind`,
+  executadas por `gestos/AtalhosContextuais.java`, atribuíveis a qualquer gesto no
+  perfil global e nos perfis por aplicativo (o perfil continua decidindo qual gesto
+  dispara; o atalho só decide o que fazer no contexto).
+- Prioridade de contexto: chamada tocando/ativa (direito atende, esquerdo
+  recusa/encerra; usa TelecomManager e, sem permissão, aperta o botão de atender ou
+  encerrar na tela; permissão ANSWER_PHONE_CALLS no manifest), diálogo (botão
+  principal/secundário por rótulo, em janela menor que a tela ou com classe Dialog),
+  controle deslizante focado (+/- 5% via ACTION_SET_PROGRESS), campo de texto focado
+  (cursor um caractere, falando o caractere; senha fala "caractere oculto"), lista
+  (anda só entre itens principais largos com texto, pulando botões e controles
+  secundários; no fim da parte visível rola e foca o item novo) e palavra-chave
+  (clica controle cujo rótulo contém palavra configurada, listas separadas por lado).
+- Tela `AtalhosContextuaisFragment` (res/xml/bbsr_atalhos_contextuais_preferences.xml)
+  na categoria Personalização: liga/desliga por contexto, todos ligados por padrão
+  exceto palavra-chave, e edição das palavras-chave (chaves `bbsr_atalho_*`).
+- Sem contexto aplicável, fala "sem atalho aqui" e não move o foco.

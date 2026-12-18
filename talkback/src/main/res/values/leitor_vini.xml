@@ -107,4 +107,8 @@
         <item>130</item>
         <item>160</item>
     </string-array>
+
+    <string name="pref_bbsr_atalhos_key" translatable="false">pref_bbsr_atalhos</string>
+    <string name="title_pref_bbsr_atalhos" translatable="false">Atalhos contextuais</string>
+    <string name="summary_pref_bbsr_atalhos" translatable="false">Atalho direito e esquerdo estilo Jieshuo: chamada, diálogo, controle deslizante, texto, lista e palavra-chave</string>
 </resources>

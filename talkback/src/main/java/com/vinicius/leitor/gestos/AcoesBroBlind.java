@@ -53,6 +53,8 @@ public final class AcoesBroBlind {
 
   private static final String TAG = "BBSR-Acoes";
 
+  public static final String ATALHO_DIREITO = "BBSR_ATALHO_DIREITO";
+  public static final String ATALHO_ESQUERDO = "BBSR_ATALHO_ESQUERDO";
   public static final String OCR_TELA = "BBSR_OCR_TELA";
   public static final String ULTIMA_NOTIFICACAO = "BBSR_ULTIMA_NOTIFICACAO";
   public static final String HORA_BATERIA = "BBSR_HORA_BATERIA";
@@ -125,6 +127,10 @@ public final class AcoesBroBlind {
       String acao,
       EventId eventId) {
     switch (acao) {
+      case ATALHO_DIREITO:
+        return AtalhosContextuais.executar(servico, pipeline, eventId, true);
+      case ATALHO_ESQUERDO:
+        return AtalhosContextuais.executar(servico, pipeline, eventId, false);
       case OCR_TELA:
         return lerTelaComOcr(servico, pipeline, eventId);
       case ULTIMA_NOTIFICACAO:
@@ -248,6 +254,8 @@ public final class AcoesBroBlind {
   /** Texto de cada ação nova, para a lista de ações dos gestos. */
   public static String[][] itensDaLista(Context context) {
     return new String[][] {
+      {"Atalho direito (contextual, estilo Jieshuo)", ATALHO_DIREITO},
+      {"Atalho esquerdo (contextual, estilo Jieshuo)", ATALHO_ESQUERDO},
       {"Ler o texto da tela com reconhecimento de texto (OCR)", OCR_TELA},
       {"Ler a última notificação", ULTIMA_NOTIFICACAO},
       {"Ler hora e bateria", HORA_BATERIA},
