@@ -183,7 +183,7 @@ public final class AtalhosContextuais {
     try {
       TelecomManager telecom =
           (TelecomManager) servico.getSystemService(android.content.Context.TELECOM_SERVICE);
-      if (telecom != null) {
+      if (telecom != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         int estado = telecom.getCallState();
         if (estado != TelephonyManager.CALL_STATE_IDLE) {
           return estado;
@@ -250,7 +250,13 @@ public final class AtalhosContextuais {
     raiz.getBoundsInScreen(limites);
     int larguraTela = servico.getResources().getDisplayMetrics().widthPixels;
     int alturaTela = servico.getResources().getDisplayMetrics().heightPixels;
-    return limites.width() < larguraTela * 0.98f || limites.height() < alturaTela * 0.92f;
+    // Tela comum de aplicativo ocupa quase tudo; diálogo é menor nas duas dimensões,
+    // ou é folha inferior ocupando só a parte de baixo. Sem isso, um botão "Enviar"
+    // de tela normal seria apertado como se fosse diálogo.
+    boolean menorNasDuas =
+        limites.width() < larguraTela * 0.94f && limites.height() < alturaTela * 0.88f;
+    boolean folhaInferior = limites.height() < alturaTela * 0.65f;
+    return menorNasDuas || folhaInferior;
   }
 
   private static @Nullable AccessibilityNodeInfo escolherBotao(
@@ -330,7 +336,9 @@ public final class AtalhosContextuais {
               ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.getId()
               : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.getId();
       mudou = slider.performAction(acao);
-      novo = atual;
+      slider.refresh();
+      AccessibilityNodeInfo.RangeInfo depois = slider.getRangeInfo();
+      novo = depois == null ? atual : depois.getCurrent();
     }
     if (maximo > minimo) {
       int porCento = Math.round((novo - minimo) * 100f / (maximo - minimo));
@@ -438,11 +446,11 @@ public final class AtalhosContextuais {
       return false;
     }
     AccessibilityNodeInfo lista = listaDe(foco);
-    if (lista == null && foco != null) {
-      // Foco fora de lista: não é contexto de lista.
+    if (lista == null) {
+      // Sem foco dentro de uma lista, não é contexto de lista.
       return false;
     }
-    List<AccessibilityNodeInfo> itens = itensPrincipais(servico, lista != null ? lista : raiz);
+    List<AccessibilityNodeInfo> itens = itensPrincipais(servico, lista);
     if (itens.size() < 2) {
       return false;
     }
@@ -482,7 +490,9 @@ public final class AtalhosContextuais {
         falar(pipeline, eventId, direito ? "fim da lista" : "início da lista");
         return;
       }
-      List<AccessibilityNodeInfo> itens = itensPrincipais(servico, raiz);
+      AccessibilityNodeInfo lista = listaDe(focoAcessibilidade(servico));
+      List<AccessibilityNodeInfo> itens =
+          itensPrincipais(servico, lista != null ? lista : raiz);
       AccessibilityNodeInfo destino = null;
       if (direito) {
         for (AccessibilityNodeInfo item : itens) {
@@ -788,13 +798,13 @@ public final class AtalhosContextuais {
   }
 
   private static String assinatura(AccessibilityNodeInfo no) {
-    Rect limites = new Rect();
-    no.getBoundsInScreen(limites);
     String texto = rotulo(no);
     if (texto.isEmpty()) {
       texto = textoDosFilhos(no);
     }
-    return texto + "|" + limites.left + "," + limites.top + "," + limites.width();
+    // Sem os limites: depois de rolar, os itens mudam de posição e a assinatura
+    // precisa continuar reconhecendo o mesmo item pelo texto.
+    return texto;
   }
 
   private static boolean mesmoNo(AccessibilityNodeInfo a, AccessibilityNodeInfo b) {

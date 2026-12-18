@@ -16,6 +16,10 @@
 
 package com.vinicius.leitor.configuracoes;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import androidx.core.content.ContextCompat;
 import com.google.android.accessibility.talkback.R;
 import com.google.android.accessibility.talkback.preference.base.TalkbackBaseFragment;
 
@@ -24,6 +28,18 @@ public class AtalhosContextuaisFragment extends TalkbackBaseFragment {
 
   public AtalhosContextuaisFragment() {
     super(R.xml.bbsr_atalhos_contextuais_preferences);
+  }
+
+  @Override
+  public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+    super.onCreatePreferences(savedInstanceState, rootKey);
+    // Atender e encerrar pelo atalho precisa desta permissão; sem ela, o atalho
+    // tenta apertar o botão de atender ou encerrar na tela de chamada.
+    if (getContext() != null
+        && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ANSWER_PHONE_CALLS)
+            != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] {Manifest.permission.ANSWER_PHONE_CALLS}, 1);
+    }
   }
 
   @Override
