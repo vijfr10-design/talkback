@@ -181,25 +181,13 @@ public final class AtalhosContextuais {
 
   private static int estadoChamada(TalkBackService servico) {
     try {
-      TelecomManager telecom =
-          (TelecomManager) servico.getSystemService(android.content.Context.TELECOM_SERVICE);
-      if (telecom != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        int estado = telecom.getCallState();
-        if (estado != TelephonyManager.CALL_STATE_IDLE) {
-          return estado;
-        }
-      }
-    } catch (RuntimeException e) {
-      // Sem permissão de telefone: tenta o outro caminho abaixo.
-    }
-    try {
       TelephonyManager telefonia =
           (TelephonyManager) servico.getSystemService(android.content.Context.TELEPHONY_SERVICE);
       if (telefonia != null) {
         return telefonia.getCallState();
       }
     } catch (RuntimeException e) {
-      // Sem permissão: não é contexto de chamada.
+      // Sem permissão de telefone: não é contexto de chamada.
     }
     return TelephonyManager.CALL_STATE_IDLE;
   }
