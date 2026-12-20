@@ -197,8 +197,12 @@ public final class AtalhosContextuais {
   private static boolean tentarDialogo(
       TalkBackService servico, Pipeline.FeedbackReturner pipeline, EventId eventId,
       boolean direito) {
-    for (AccessibilityNodeInfo raiz : raizes(servico)) {
-      if (!pareceDialogo(servico, raiz)) {
+    List<AccessibilityNodeInfo> raizes = raizes(servico);
+    for (AccessibilityNodeInfo raiz : raizes) {
+      // Janela pequena sozinha, ou lado a lado com outra sem sobrepor, e tela
+      // dividida ou flutuante, nao dialogo: ai so a classe Dialog conta. O tamanho
+      // so vale com outra janela atras, que e o caso de dialogo e folha inferior.
+      if (!pareceDialogo(servico, raiz, temJanelaAtras(raiz, raizes))) {
         continue;
       }
       List<AccessibilityNodeInfo> botoes = new ArrayList<>();
@@ -218,7 +222,29 @@ public final class AtalhosContextuais {
     return false;
   }
 
-  private static boolean pareceDialogo(TalkBackService servico, AccessibilityNodeInfo raiz) {
+  /** Verdadeiro quando outra janela de aplicativo esta atras desta, sobreposta a ela. */
+  private static boolean temJanelaAtras(
+      AccessibilityNodeInfo raiz, List<AccessibilityNodeInfo> raizes) {
+    Rect limites = new Rect();
+    raiz.getBoundsInScreen(limites);
+    for (AccessibilityNodeInfo outra : raizes) {
+      if (outra == raiz) {
+        continue;
+      }
+      Rect limitesOutra = new Rect();
+      outra.getBoundsInScreen(limitesOutra);
+      Rect sobreposicao = new Rect(limites);
+      if (sobreposicao.intersect(limitesOutra)
+          && sobreposicao.width() > limites.width() / 2
+          && sobreposicao.height() > limites.height() / 2) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean pareceDialogo(
+      TalkBackService servico, AccessibilityNodeInfo raiz, boolean tamanhoVale) {
     List<AccessibilityNodeInfo> nos = new ArrayList<>();
     coletar(raiz, nos);
     boolean temBotaoPrincipal = escolherBotao(nos, ROTULOS_PRINCIPAIS, true) != null;
@@ -244,7 +270,7 @@ public final class AtalhosContextuais {
     boolean menorNasDuas =
         limites.width() < larguraTela * 0.94f && limites.height() < alturaTela * 0.88f;
     boolean folhaInferior = limites.height() < alturaTela * 0.65f;
-    return menorNasDuas || folhaInferior;
+    return tamanhoVale && (menorNasDuas || folhaInferior);
   }
 
   private static @Nullable AccessibilityNodeInfo escolherBotao(
@@ -266,7 +292,9 @@ public final class AtalhosContextuais {
           pontos = Math.max(pontos, 3);
         } else if (texto.startsWith(esperado + " ") || texto.endsWith(" " + esperado)) {
           pontos = Math.max(pontos, 2);
-        } else if (texto.contains(esperado)) {
+        } else if ((" " + texto + " ").contains(" " + esperado + " ")) {
+          // Palavra inteira no meio do rotulo. Trecho solto nao vale: "ok" esta em
+          // "facebook" e "no" esta em "novo", e isso apertaria o botao errado.
           pontos = Math.max(pontos, 1);
         }
       }
@@ -324,9 +352,17 @@ public final class AtalhosContextuais {
               ? AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.getId()
               : AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.getId();
       mudou = slider.performAction(acao);
-      slider.refresh();
-      AccessibilityNodeInfo.RangeInfo depois = slider.getRangeInfo();
-      novo = depois == null ? atual : depois.getCurrent();
+    }
+    if (!mudou) {
+      falar(pipeline, eventId, "sem atalho aqui");
+      return true;
+    }
+    // Reler o valor real: aplicativo com passo discreto arredonda o ajuste, e a
+    // porcentagem falada tem que ser a que ficou, nao a que foi pedida.
+    slider.refresh();
+    AccessibilityNodeInfo.RangeInfo depois = slider.getRangeInfo();
+    if (depois != null) {
+      novo = depois.getCurrent();
     }
     if (maximo > minimo) {
       int porCento = Math.round((novo - minimo) * 100f / (maximo - minimo));
