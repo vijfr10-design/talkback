@@ -519,11 +519,13 @@ public class FocusManagerInternal {
       }
     }
     if (result) {
-      // Bro Blind Screen Reader: som de foco e vibração no instante em que o foco muda.
+      // Bro Blind Screen Reader: calcula o mudo (microgranularidade e muteNextFocus)
+      // antes da antecipacao, senao ela tocava som e cortava a fala mesmo num foco
+      // que devia ser mudo.
+      focusActionInfo = updateFocusActionInfoIfNecessary(focusActionInfo, node);
       AntecipacaoFoco.aoAplicarFoco(pipeline, node, focusActionInfo, eventId);
     }
     if (result) {
-      focusActionInfo = updateFocusActionInfoIfNecessary(focusActionInfo, node);
       // AccessibilityFocusActionHistory makes copy of the node, no need to obtain() here.
       history.onAccessibilityFocusAction(
           node, focusActionInfo, currentTime, screenState.getStableScreenState());

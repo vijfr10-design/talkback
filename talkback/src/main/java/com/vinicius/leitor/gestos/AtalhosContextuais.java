@@ -73,6 +73,11 @@ public final class AtalhosContextuais {
     "agora não", "agora nao", "cancel", "back", "no", "close", "decline", "deny", "later",
     "not now"
   };
+  // Negacao antes do verbo inverte o sentido: "Nao permitir" e "Nao salvar" sao o
+  // botao de negar, nunca o principal. O mesmo vale para "do not allow" em ingles.
+  private static final String[] NEGACOES = {
+    "nao", "nunca", "jamais", "not", "never", "don't", "dont"
+  };
   private static final String[] ROTULOS_ATENDER = {
     "atender", "aceitar chamada", "answer", "accept call"
   };
@@ -208,7 +213,8 @@ public final class AtalhosContextuais {
       List<AccessibilityNodeInfo> botoes = new ArrayList<>();
       coletar(raiz, botoes);
       AccessibilityNodeInfo alvo =
-          escolherBotao(botoes, direito ? ROTULOS_PRINCIPAIS : ROTULOS_SECUNDARIOS, direito);
+          escolherBotao(
+              botoes, direito ? ROTULOS_PRINCIPAIS : ROTULOS_SECUNDARIOS, direito, direito);
       if (alvo != null && clicar(alvo)) {
         falar(pipeline, eventId, rotulo(alvo));
         return true;
@@ -247,8 +253,8 @@ public final class AtalhosContextuais {
       TalkBackService servico, AccessibilityNodeInfo raiz, boolean tamanhoVale) {
     List<AccessibilityNodeInfo> nos = new ArrayList<>();
     coletar(raiz, nos);
-    boolean temBotaoPrincipal = escolherBotao(nos, ROTULOS_PRINCIPAIS, true) != null;
-    boolean temBotaoSecundario = escolherBotao(nos, ROTULOS_SECUNDARIOS, false) != null;
+    boolean temBotaoPrincipal = escolherBotao(nos, ROTULOS_PRINCIPAIS, true, true) != null;
+    boolean temBotaoSecundario = escolherBotao(nos, ROTULOS_SECUNDARIOS, false, false) != null;
     if (!temBotaoPrincipal && !temBotaoSecundario) {
       return false;
     }
@@ -274,7 +280,8 @@ public final class AtalhosContextuais {
   }
 
   private static @Nullable AccessibilityNodeInfo escolherBotao(
-      List<AccessibilityNodeInfo> nos, String[] rotulos, boolean direito) {
+      List<AccessibilityNodeInfo> nos, String[] rotulos, boolean direito,
+      boolean rejeitarNegacao) {
     AccessibilityNodeInfo melhor = null;
     int melhorPontos = -1;
     for (AccessibilityNodeInfo no : nos) {
@@ -282,7 +289,7 @@ public final class AtalhosContextuais {
         continue;
       }
       String texto = normalizar(rotulo(no));
-      if (texto.isEmpty()) {
+      if (texto.isEmpty() || (rejeitarNegacao && temNegacao(texto))) {
         continue;
       }
       int pontos = -1;
@@ -317,6 +324,17 @@ public final class AtalhosContextuais {
       }
     }
     return melhor;
+  }
+
+  private static boolean temNegacao(String textoNormalizado) {
+    for (String palavra : textoNormalizado.split("[^\\p{L}\\p{N}']+")) {
+      for (String negacao : NEGACOES) {
+        if (palavra.equals(negacao)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- slider
@@ -711,9 +729,10 @@ public final class AtalhosContextuais {
         for (String palavra : palavras) {
           if (texto.equals(palavra)) {
             pontos = Math.max(pontos, 3);
-          } else if (texto.startsWith(palavra)) {
+          } else if (texto.startsWith(palavra + " ") || texto.endsWith(" " + palavra)) {
             pontos = Math.max(pontos, 2);
-          } else if (texto.contains(palavra)) {
+          } else if ((" " + texto + " ").contains(" " + palavra + " ")) {
+            // Palavra inteira, como no dialogo: "ok" nao pode apertar "Facebook".
             pontos = Math.max(pontos, 1);
           }
         }
@@ -883,7 +902,7 @@ public final class AtalhosContextuais {
     for (AccessibilityNodeInfo raiz : raizes(servico)) {
       List<AccessibilityNodeInfo> nos = new ArrayList<>();
       coletar(raiz, nos);
-      AccessibilityNodeInfo alvo = escolherBotao(nos, rotulos, true);
+      AccessibilityNodeInfo alvo = escolherBotao(nos, rotulos, true, rotulos == ROTULOS_ATENDER);
       if (alvo != null && clicar(alvo)) {
         return true;
       }

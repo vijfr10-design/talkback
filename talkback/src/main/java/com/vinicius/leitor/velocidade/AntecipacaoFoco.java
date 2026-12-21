@@ -74,7 +74,14 @@ public final class AntecipacaoFoco {
     // terminar; ali não há nada para interromper e interromper poderia parar a leitura.
     TalkBackService servico = TalkBackService.getInstance();
     if (servico != null && !servico.isLeituraContinuaAtiva()) {
-      servico.getSpeechController().interrupt(/* stopTtsSpeechCompletely= */ false);
+      // interruptItemsThatCanIgnoreInterrupts=false: fala marcada para nao ser
+      // interrompida (confirmacao, alerta) sobrevive; so a fala comum anterior para.
+      servico
+          .getSpeechController()
+          .interrupt(
+              /* stopTtsSpeechCompletely= */ false,
+              /* callObserver= */ true,
+              /* interruptItemsThatCanIgnoreInterrupts= */ false);
     }
     pipeline.returnFeedback(
         eventId,

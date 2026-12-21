@@ -242,6 +242,7 @@ public final class ToqueDireto {
   /** O Android voltou ao estado livre: a próxima interação começa do zero. */
   public void novaSessao() {
     cancelar();
+    limparCopiasSessao();
     principal.post(
         () -> {
           focouNaSessao = false;
@@ -257,6 +258,10 @@ public final class ToqueDireto {
    */
   public void antesDoToqueDuplo() {
     cancelar();
+    // A copia da thread de gestos ja foi consumida por esta decisao; restaurar usa o
+    // estado da thread principal. Limpar agora impede um toque duplo e segurar logo
+    // depois de ler o estado velho desta sessao.
+    limparCopiasSessao();
     principal.post(this::restaurarFocoAnterior);
   }
 
@@ -271,13 +276,21 @@ public final class ToqueDireto {
     synchronized (this) {
       anterior = focoAntesCopia;
       focou = focouNaSessaoCopia;
+      // Consome as copias ja: sem limpar, a proxima interacao poderia reutilizar
+      // este estado velho e jogar o clique longo no elemento errado.
+      focoAntesCopia = null;
+      focouNaSessaoCopia = false;
     }
     if (!focou) {
       return;
     }
     try {
       if (anterior != null) {
-        anterior.performAction(AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS);
+        // Se o elemento anterior sumiu ou foi reciclado, mantem o foco atual em vez
+        // de limpa-lo: limpar faria o clique longo nao cair em elemento nenhum.
+        if (anterior.refresh()) {
+          anterior.performAction(AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS);
+        }
       } else {
         AccessibilityNodeInfo foco = servico.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
         if (foco != null) {
@@ -334,19 +347,34 @@ public final class ToqueDireto {
       LogUtils.w(TAG, "Falha ao procurar o elemento sob o dedo: %s", e);
       return;
     }
+    AccessibilityNodeInfoCompat tocadoCompat =
+        tocado == null ? null : AccessibilityNodeInfoUtils.toCompat(tocado);
+    // O mesmo criterio da exploracao por toque: o proprio no ou o primeiro ancestral
+    // que deve receber o foco. Area vazia devolve um container de tela inteira nao
+    // focavel; gravar os limites dele travaria o arrasto, porque todo movimento
+    // dentro da tela seria ignorado sem busca nova.
+    AccessibilityNodeInfoCompat focavel =
+        tocadoCompat == null ? null : AccessibilityNodeInfoUtils.findFocusFromHover(tocadoCompat);
+    Rect limitesFocavel = new Rect();
+    if (focavel != null) {
+      focavel.getBoundsInScreen(limitesFocavel);
+      if (limitesFocavel.isEmpty()) {
+        limitesFocavel.set(limites);
+      }
+    }
     synchronized (this) {
       if (minhaGeracao != geracao) {
         return;
       }
       ativo = true;
-      if (tocado != null) {
-        limitesUltimoNo.set(limites);
+      if (focavel != null) {
+        limitesUltimoNo.set(limitesFocavel);
         temLimites = true;
       } else {
         temLimites = false;
       }
       // Se o dedo andou enquanto procurávamos e já saiu deste elemento, procura de novo.
-      if (tocado != null
+      if (focavel != null
           && acompanhando
           && !limitesUltimoNo.contains((int) xAtual, (int) yAtual)
           && !buscaPendente) {
@@ -354,24 +382,18 @@ public final class ToqueDireto {
         fundo.post(() -> buscarEFocar(minhaGeracao, /* primeira= */ false));
       }
     }
-    if (tocado == null) {
+    if (tocadoCompat == null || focavel == null) {
       return;
     }
-    AccessibilityNodeInfoCompat tocadoCompat = AccessibilityNodeInfoUtils.toCompat(tocado);
-    principal.post(() -> focarNaPrincipal(minhaGeracao, tocadoCompat));
+    principal.post(() -> focarNaPrincipal(minhaGeracao, tocadoCompat, focavel));
   }
 
-  private void focarNaPrincipal(int minhaGeracao, AccessibilityNodeInfoCompat tocado) {
+  private void focarNaPrincipal(
+      int minhaGeracao, AccessibilityNodeInfoCompat tocado, AccessibilityNodeInfoCompat focavel) {
     synchronized (this) {
       if (minhaGeracao != geracao) {
         return;
       }
-    }
-    // O mesmo critério da exploração por toque do TalkBack: o próprio nó ou o primeiro ancestral
-    // que deve receber o foco.
-    AccessibilityNodeInfoCompat focavel = AccessibilityNodeInfoUtils.findFocusFromHover(tocado);
-    if (focavel == null) {
-      return;
     }
     if (!focouNaSessao) {
       AccessibilityNodeInfo atual = servico.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
@@ -389,6 +411,13 @@ public final class ToqueDireto {
     synchronized (this) {
       focoAntesCopia = focoAntes;
       focouNaSessaoCopia = true;
+    }
+  }
+
+  private void limparCopiasSessao() {
+    synchronized (this) {
+      focoAntesCopia = null;
+      focouNaSessaoCopia = false;
     }
   }
 
@@ -419,13 +448,15 @@ public final class ToqueDireto {
         if (!anterior.refresh() || !anterior.isAccessibilityFocused()) {
           anterior.performAction(AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS);
         }
-      } else {
+      } else if (anterior == null) {
         // Não havia foco antes: tira o foco do elemento tocado, para o toque duplo não ativá-lo.
         AccessibilityNodeInfo foco = servico.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
         if (foco != null) {
           foco.performAction(AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS);
         }
       }
+      // Se havia foco antes mas ele sumiu ou foi reciclado (refresh falso), mantem o
+      // foco atual: apagar aqui faria o toque duplo nao ativar nada.
     } catch (RuntimeException e) {
       LogUtils.w(TAG, "Falha ao devolver o foco: %s", e);
     }

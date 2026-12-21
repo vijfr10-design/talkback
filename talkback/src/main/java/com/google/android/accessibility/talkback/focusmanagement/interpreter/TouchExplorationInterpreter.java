@@ -208,14 +208,17 @@ public class TouchExplorationInterpreter implements AccessibilityEventListener {
     if (focavel == null || focavel.equals(noToqueDireto)) {
       return false;
     }
-    setLastTouchedNode(tocado);
-    noToqueDireto = focavel;
-    postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
     boolean result =
         dispatchTouchExplorationAction(
             new TouchExplorationAction(TouchExplorationAction.HOVER_ENTER, focavel),
             /* eventId= */ null);
     if (result) {
+      // So grava como ja tocado depois do despacho dar certo. Gravar antes fazia o
+      // hover real do Android para o mesmo elemento ser descartado quando a injecao
+      // falhava, e o usuario ouvia silencio ou o elemento anterior.
+      setLastTouchedNode(tocado);
+      noToqueDireto = focavel;
+      postDelayHandler.cancelPendingEmptyTouchAction(/* dispatchPendingActionImmediately= */ false);
       setInputTouchMode();
     }
     return result;
